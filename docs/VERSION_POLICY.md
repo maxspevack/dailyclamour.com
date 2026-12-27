@@ -17,7 +17,7 @@ The `Makefile` and `.github/workflows/refresh.yml` both read this `FROM` line at
 1. Fishwrap publishes a new release (e.g., `2.0.0` → `2.0.1`).
 2. Within the next ~7 days (per [`dependabot.yml`](../.github/dependabot.yml)'s weekly cadence), Dependabot opens a PR titled roughly *"Bump ghcr.io/maxspevack/fishwrap from 2.0.0 to 2.0.1"*. The PR changes one line in `Dockerfile`.
 3. A human reads the release notes and merges. `refresh.yml` does not run on pull requests.
-4. A refresh dispatched on `main` is the test: pull the new image, validate-config, fishwrap-build, publish_about.py, size gate, structural test, then deploy. A failure before the deploy leaves the current edition live; fix forward or revert the pin.
+4. A refresh dispatched on `main` is the test: pull the new image, validate-config, the four build stages, publish_about.py, size gate, structural test, then deploy. A failure before the deploy leaves the current edition live; fix forward or revert the pin.
 
 The PR is **not** auto-merged. Every bump gets a human review.
 

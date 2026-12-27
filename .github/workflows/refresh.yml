@@ -4,7 +4,8 @@
 #
 #   1. Pulls the pinned fishwrap image (env.FISHWRAP_IMAGE).
 #   2. Runs `make validate-config` (catches schema errors in 100ms).
-#   3. Runs `make build` (fishwrap-build → publish_about.py → static copy).
+#   3. Runs `make build` (the four stages, fetcher → editor → enhancer →
+#      printer, then publish_about.py and the static copy).
 #   4. Gates the deploy on output/index.html ≥ MIN_OUTPUT_BYTES.
 #   5. Deploys output/ via actions/deploy-pages.
 #
@@ -43,10 +44,10 @@ on:
     - cron: '7 2 * * *'   # 02:07 UTC = 18:07 PST the evening before
   workflow_dispatch:
 
+# The default for every job. The deploy job adds the two Pages permissions,
+# and the keepalive job replaces this with the one it needs.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Serialize: never two refreshes at once. cancel-in-progress: false
 # because we never want to abort a publish midway.
@@ -71,6 +72,8 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # A build takes about three minutes. One still running at twenty is stuck.
+    timeout-minutes: 20
     steps:
       - name: Checkout source
         uses: actions/checkout@v6
@@ -87,7 +90,7 @@ jobs:
       - name: Validate config (fishwrap-validate-config)
         run: make validate-config
 
-      - name: Build edition (fishwrap-build + publish_about + static copy)
+      - name: Build edition (four stages + publish_about + static copy)
         run: make build
 
       - name: Output size gate
@@ -126,6 +129,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -77,7 +77,7 @@ Common reasons to manual-trigger:
 - Just merged a `config.py` change and want it live before tomorrow's cron.
 - Just merged a Dependabot bump and want to verify it deploys cleanly.
 
-A run takes about 3 minutes wall-clock. Wall-clock budget for the workflow is 20 minutes; if a run exceeds that, something is wrong.
+A run takes about 3 minutes wall-clock. GitHub stops the build job at 20 minutes (`timeout-minutes` in `refresh.yml`); a build that gets there is stuck, and the edition already published stays up.
 
 ---
 
