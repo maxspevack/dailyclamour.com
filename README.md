@@ -47,3 +47,9 @@ The publication runs on a strict schedule to ensure scarcity and quality.
 *   **`themes/vintage/`**: The visual presentation (Jinja2 templates + CSS).
 *   **`data/`**: Local state (Newsroom DB, Run Sheet). *Not committed.*
 *   **`output/`**: Generated artifacts (HTML/PDF). *Not committed.*
+
+---
+
+## ⚖️ License
+
+Apache License 2.0. See [`LICENSE`](LICENSE).
