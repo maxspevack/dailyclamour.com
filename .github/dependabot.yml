@@ -1,0 +1,11 @@
+version: 2
+
+updates:
+  # Track the fishwrap image pin in repo-root Dockerfile.
+  # Weekly cadence; one open PR at a time so the queue can't grow.
+  # Auto-merge is intentionally NOT configured — every bump gets a human review.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 1

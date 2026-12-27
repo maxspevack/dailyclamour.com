@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+
+# System
+.DS_Store
+
+# Artifacts
+output/*
+!output/.gitkeep
+logs/
+data/transparency_fragment.html
+
+# Data (State)
+data/*.json
+!data/.gitkeep
+data/*.db
+data/*.sqlite
+secrets.json
+

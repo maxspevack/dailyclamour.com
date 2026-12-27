@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Daily Clamour - {{ date_str }}</title>
+    <!-- Fonts: Special Elite (Headlines), Courier Prime (Mono) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Special+Elite&display=swap" rel="stylesheet">
+    <link rel="apple-touch-icon" sizes="180x180" href="static/images/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="static/images/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="static/images/favicon-16x16.png">
+    <link rel="shortcut icon" href="static/images/favicon.ico">
+    <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<nav class="sidebar">
+    <div class="mascot-container">
+        <a href="index.html"><img src="static/images/daily-clamour.png" alt="The Daily Clamour" class="brand-logo"></a>
+        <div class="motto">"Often Wrong, Never in Doubt!"</div>
+        <a href="about.html"><img src="static/images/scoop.png" alt="Scoop the Pearl" class="mascot-img"></a>
+        
+        <div class="meta-block">
+            <span class="meta-date">{{ date_str }}</span>
+            {% if time_str %}<span class="meta-time">{{ time_str }}</span>{% endif %}
+            <span>{{ vol_issue_str }}</span>
+        </div>
+    </div>
+    
+    <ul class="nav-links">
+        {% for section in sections %}
+        <li class="nav-item">
+            <a href="index.html#section-{{ section.title|lower }}" class="nav-link">
+                <!-- Use section.title for image mapping (beat, turf, atom, gala) -->
+                <img src="static/images/{{ section.title|lower }}-scoop.png" alt="{{ section.title }}" class="nav-icon" onerror="this.style.display='none'">
+                <span class="nav-label">{{ section.title }}</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+    
+    <div class="sidebar-footer">
+        <div class="glass-box-menu">
+            <div class="glass-box-header">Glass Box</div>
+            <a href="#" onclick="openTransparency(); return false;" class="glass-link" title="Where did it come from?">
+                Source Transparency
+            </a>
+            <a href="#" onclick="document.body.classList.toggle('debug-active'); return false;" class="glass-link" title="Why was it chosen?">
+                Scoring Transparency
+            </a>
+        </div>
+    </div>
+</nav>
+
+<main class="main-content">
+    {% if content_html %}
+        {{ content_html | safe }}
+    {% else %}
+        {% for section in sections %}
+        <div id="section-{{ section.title|lower }}" class="section-block">
+            <div class="section-header">
+                <h2 class="section-title">{{ section.title }}</h2>
+                <span class="section-tag">{{ section.description }}</span>
+            </div>
+
+            <div class="bento-grid">
+                {% for article in section.articles %}
+                <article class="card {{ article.visual_class }} {{ 'accent-slate' if section.title == 'Beat' else 'accent-red' if section.title == 'Turf' else 'accent-green' if section.title == 'Atom' else 'accent-yellow' }}">
+                    <div class="card-meta">
+                        {{ article.domain }}{% if article.time_ago %} &bull; {{ article.time_ago }}{% endif %}
+                    </div>
+                    
+                    <h3><a href="{{ article.link }}" target="_blank">{{ article.title }}</a></h3>
+                    
+                    <!-- Debug Overlay -->
+                    <div class="debug-card">
+                        <div class="debug-header">GLASS BOX DEBUG</div>
+                        <div class="debug-row"><span>Base:</span> <strong>{{ article.score_breakdown.base_score }}</strong></div>
+                        {% for p in article.score_breakdown.policies %}
+                        <div class="debug-row"><span>{{ p.type }}:</span> <strong>{{ p.score }}</strong></div>
+                        {% endfor %}
+                        <div class="debug-total"><span>FINAL:</span> <span>{{ article.impact_score }}</span></div>
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    {% endif %}
+</main>
+
+<!-- Glass Box Modal -->
+<div id="transparency-modal" class="modal-overlay">
+    <div class="modal-content">
+        <button class="modal-close" onclick="closeTransparency()">&times;</button>
+        <!-- Injected Fragment -->
+        {{ transparency_report | safe }}
+    </div>
+</div>
+
+<script>
+    function openTransparency() {
+        document.getElementById('transparency-modal').style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
+    function closeTransparency() {
+        document.getElementById('transparency-modal').style.display = 'none';
+        document.body.style.overflow = 'auto';
+    }
+    document.getElementById('transparency-modal').addEventListener('click', function(e) {
+        if (e.target === this) closeTransparency();
+    });
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeTransparency();
+    });
+</script>
+
+</body>
+</html>

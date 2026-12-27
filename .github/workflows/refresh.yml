@@ -1,0 +1,150 @@
+# Daily Clamour refresh workflow.
+#
+# Once a day (README.md's "scarcity and quality" cadence) this workflow:
+#
+#   1. Pulls the pinned fishwrap image (env.FISHWRAP_IMAGE).
+#   2. Runs `make validate-config` (catches schema errors in 100ms).
+#   3. Runs `make build` (fishwrap-build → publish_about.py → static copy).
+#   4. Gates the deploy on output/index.html ≥ MIN_OUTPUT_BYTES.
+#   5. Deploys output/ via actions/deploy-pages.
+#
+# A third job, keepalive, re-enables this workflow on every run: GitHub
+# disables a public repository's scheduled workflows after 60 days without
+# repository activity (OPERATIONS.md §4).
+#
+# Failure modes the operator should know about:
+#
+#   "fishwrap-validate-config: error: <key>"
+#       config.py has a schema problem. Logs show the offending key.
+#       Fix and re-run via workflow_dispatch.
+#
+#   "size gate: index.html is N bytes, expected at least 10240"
+#       Build succeeded but produced near-empty output. Almost always
+#       means the feeds 404'd in bulk or the printer crashed mid-render.
+#       Inspect the build step's logs.
+#
+#   Pages deploy step failed
+#       Either Pages source isn't set to "GitHub Actions" mode in repo
+#       settings (Settings → Pages → Source → "GitHub Actions"; D1-dc
+#       handles this flip), or transient. Re-run via workflow_dispatch.
+
+name: refresh
+
+on:
+  schedule:
+    # One slot a day, set early because GitHub starts scheduled runs hours
+    # after the slot: 5.5 to 12.8 hours over the three weeks to 2026-12-01
+    # (median 7.8). The aim is a fresh paper at about 06:00 Pacific. From this
+    # slot, 92% of those delays start the build between midnight and 06:00
+    # Pacific, and still do if the delay grows two more hours. Re-fit it with
+    # scripts/cron_fit.py in fishwrap (fishwrap#49 has the history). The
+    # Vanilla's slot is twenty minutes earlier, so it shows first what this
+    # one will do.
+    - cron: '7 2 * * *'   # 02:07 UTC = 18:07 PST the evening before
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Serialize: never two refreshes at once. cancel-in-progress: false
+# because we never want to abort a publish midway.
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+env:
+  # Smallest plausible size for a healthy DC index.html. Files smaller
+  # than this almost always mean the pipeline produced empty/error output.
+  # Matches the gate fishwrap's own demos.yml uses.
+  MIN_OUTPUT_BYTES: 10240
+  # FISHWRAP_IMAGE is set per-job by the "Discover pinned image" step,
+  # reading the FROM line of the repo-root Dockerfile (single source of
+  # truth, Dependabot-tracked). See docs/VERSION_POLICY.md.
+
+# Build and deploy are separate jobs, as in fishwrap's demo.yml. They used to
+# be adjacent steps of one job, and the deploy step then asked for the artifact
+# before GitHub listed it: "No artifacts named github-pages were found" on
+# 2026-11-19, 11-23, 11-25 and twice on 12-01. A separate job starts later,
+# on its own runner, and finds it.
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Discover pinned image from Dockerfile
+        run: |
+          IMAGE=$(awk '/^FROM/ {print $2; exit}' Dockerfile)
+          echo "FISHWRAP_IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "Pinned: $IMAGE"
+
+      - name: Pull pinned fishwrap image
+        run: docker pull "$FISHWRAP_IMAGE"
+
+      - name: Validate config (fishwrap-validate-config)
+        run: make validate-config
+
+      - name: Build edition (fishwrap-build + publish_about + static copy)
+        run: make build
+
+      - name: Output size gate
+        run: |
+          out="output/index.html"
+          if [ ! -f "$out" ]; then
+            echo "::error::$out was not produced"
+            exit 1
+          fi
+          size=$(stat -c%s "$out")
+          if [ "$size" -lt "$MIN_OUTPUT_BYTES" ]; then
+            echo "::error::$out is $size bytes, expected at least $MIN_OUTPUT_BYTES"
+            echo "::error::Build succeeded but produced near-empty output (feeds 404'd? printer crashed?)"
+            exit 1
+          fi
+          echo "$out: $size bytes — OK"
+          echo "output/about.html: $(stat -c%s output/about.html) bytes"
+
+      - name: Capture FISHWRAP_VERSION for structural test
+        run: |
+          VERSION=$(docker run --rm "$FISHWRAP_IMAGE" fishwrap-version)
+          echo "FISHWRAP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Captured: $VERSION"
+
+      - name: Structural assertions
+        run: python3 scripts/structural_test.py
+
+      - name: Add CNAME for custom domain
+        run: echo "dailyclamour.com" > output/CNAME
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: output
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+  # GitHub disables a public repository's scheduled workflows after 60 days
+  # without repository activity, and this repository can go longer than that
+  # without a commit. Re-enabling the workflow through the API on every run
+  # keeps the schedule alive (OPERATIONS.md §4). Its own job, with no `needs`,
+  # so a failed build does not skip it.
+  keepalive:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/refresh.yml/enable"
