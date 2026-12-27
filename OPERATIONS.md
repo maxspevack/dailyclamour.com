@@ -17,7 +17,7 @@ Once a day GitHub Actions runs [`.github/workflows/refresh.yml`](.github/workflo
 5. Runs `make build` — the pinned image's fetcher, editor, enhancer and printer, one container each (an enhancer crash is logged, not fatal), then `publish_about.py` for the about page, then a copy of theme static assets into `output/static/`.
 6. Gates the deploy on `output/index.html` being at least 10 KB (catches the all-feeds-404'd-in-bulk failure mode).
 7. Adds the `CNAME` file for the custom domain.
-8. Uploads `output/` as a Pages artifact. A second job, `deploy`, publishes it via `actions/deploy-pages`. A third, `keepalive`, keeps the schedule enabled (§4).
+8. Uploads `output/` as a Pages artifact. A second job, `deploy`, publishes it via `actions/deploy-pages`. A third, `keepalive`, re-enables the workflow on every run (§4).
 
 If any step fails, the deploy is skipped and the previous successful deploy continues to serve. GitHub emails the workflow owner on failure (no custom alerting needed).
 
@@ -83,15 +83,15 @@ A run takes about 3 minutes wall-clock. Wall-clock budget for the workflow is 20
 
 ## 4. Keeping the Schedule Alive
 
-GitHub disables the scheduled workflows of a public repository after 60 days without repository activity ([GitHub's note](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)). This repository can go longer than that without a commit, so `refresh.yml` has a `keepalive` job that re-enables the workflow through the API on every run. It is its own job, so a failed build does not skip it.
+GitHub disables the scheduled workflows of a public repository after 60 days without repository activity ([GitHub's note](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)). This repository can go longer than that without a commit, so `refresh.yml` has a `keepalive` job that re-enables the workflow through the API on every run. GitHub does not document whether that call counts as activity; other long-idle public repositories rely on it. It is its own job, so a failed build does not skip it.
 
 If the paper stops updating and no run has failed, check the workflow's state:
 
 ```bash
-gh workflow view refresh.yml --repo maxspevack/dailyclamour.com
+gh workflow list --all --repo maxspevack/dailyclamour.com
 ```
 
-If it is disabled, turn it back on and publish at once with a manual refresh (§3):
+If `refresh` is not `active`, turn it back on and publish at once with a manual refresh (§3):
 
 ```bash
 gh workflow enable refresh.yml --repo maxspevack/dailyclamour.com

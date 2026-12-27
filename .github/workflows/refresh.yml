@@ -25,8 +25,8 @@
 #
 #   Pages deploy step failed
 #       Either Pages source isn't set to "GitHub Actions" mode in repo
-#       settings (Settings → Pages → Source → "GitHub Actions"; D1-dc
-#       handles this flip), or transient. Re-run via workflow_dispatch.
+#       settings (Settings → Pages → Source → "GitHub Actions"), or
+#       transient. Re-run via workflow_dispatch.
 
 name: refresh
 
@@ -57,7 +57,7 @@ concurrency:
 env:
   # Smallest plausible size for a healthy DC index.html. Files smaller
   # than this almost always mean the pipeline produced empty/error output.
-  # Matches the gate fishwrap's own demos.yml uses.
+  # Matches the gate fishwrap's own demo.yml uses.
   MIN_OUTPUT_BYTES: 10240
   # FISHWRAP_IMAGE is set per-job by the "Discover pinned image" step,
   # reading the FROM line of the repo-root Dockerfile (single source of
@@ -136,9 +136,10 @@ jobs:
 
   # GitHub disables a public repository's scheduled workflows after 60 days
   # without repository activity, and this repository can go longer than that
-  # without a commit. Re-enabling the workflow through the API on every run
-  # keeps the schedule alive (OPERATIONS.md §4). Its own job, with no `needs`,
-  # so a failed build does not skip it.
+  # without a commit. This job re-enables the workflow through the API on
+  # every run; GitHub does not document that this counts as activity, but
+  # other long-idle public repositories rely on it (OPERATIONS.md §4). Its
+  # own job, with no `needs`, so a failed build does not skip it.
   keepalive:
     runs-on: ubuntu-latest
     permissions:
